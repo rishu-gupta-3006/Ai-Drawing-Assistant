@@ -72,8 +72,7 @@ ai-drawing-assistant/
 ├── build_index.py       # One-time COCO 50k index builder
 ├── config.py            # API keys (not committed to git)
 ├── requirements.txt     # Python dependencies
-├── templates/
-│   └── index.html       # Web UI (canvas draw + camera capture)
+├── index.html           # Web UI (canvas draw + camera capture)
 └── README.md
 ```
 
