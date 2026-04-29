@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>AI Drawing Assistant</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@400;500;600&display=swap');
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{--bg:#0a0a0f;--panel:#111118;--border:#1e1e2e;--accent:#00ff88;--accent2:#7c3aed;--text:#e0e0e0;--muted:#555}
+  body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direction:column;overflow:hidden}
+  header{background:var(--panel);border-bottom:1px solid var(--border);padding:10px 20px;display:flex;align-items:center;gap:12px;flex-shrink:0}
+  .logo{font-family:'Space Mono',monospace;font-size:17px;font-weight:700;color:var(--accent);letter-spacing:-1px}
+  .logo span{color:var(--accent2)}
+  .badge{background:#0a2a1a;color:var(--accent);font-size:10px;font-weight:700;padding:3px 10px;border-radius:20px;border:1px solid #00ff8844;font-family:'Space Mono',monospace}
+  .hf-badge{background:#1a0a2a;color:#d4baff;font-size:10px;font-weight:700;padding:3px 10px;border-radius:20px;border:1px solid #7c3aed44;font-family:'Space Mono',monospace}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);margin-left:auto;box-shadow:0 0 8px var(--accent)}
+  .main{display:flex;flex:1;overflow:hidden}
+  .left{display:flex;flex-direction:column;width:42%;border-right:1px solid var(--border)}
+  .right{display:flex;flex-direction:column;flex:1;background:#0d0d14;overflow:hidden}
+  .panel-bar{padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--border);font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;font-family:'Space Mono',monospace;display:flex;align-items:center;gap:8px}
+  .toolbar{display:flex;align-items:center;gap:5px;padding:7px 10px;background:var(--panel);border-bottom:1px solid var(--border);flex-wrap:wrap}
+  .tb{background:#181825;border:1px solid #2a2a40;color:#aaa;border-radius:7px;padding:5px 10px;font-size:12px;cursor:pointer;transition:.15s;font-family:'Space Mono',monospace}
+  .tb:hover{background:#22223a;border-color:#4a4a70;color:#fff}
+  .tb.on{background:#0a2a1a;border-color:var(--accent);color:var(--accent)}
+  .sep{width:1px;height:22px;background:var(--border);margin:0 3px}
+  input[type=color]{width:26px;height:26px;border:1px solid #3a3a55;border-radius:6px;cursor:pointer;background:none;padding:2px}
+  input[type=range]{width:60px;accent-color:var(--accent)}
+  .sz{font-size:11px;color:var(--muted);min-width:22px;font-family:'Space Mono',monospace}
+  .mode-tabs{display:flex;background:var(--panel);border-bottom:1px solid var(--border)}
+  .mode-tab{flex:1;padding:8px;text-align:center;font-size:11px;font-weight:700;font-family:'Space Mono',monospace;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;transition:.15s}
+  .mode-tab.on{color:var(--accent);border-bottom-color:var(--accent);background:#0a1a10}
+  .canvas-wrap{flex:1;position:relative;background:#fff;cursor:crosshair;overflow:hidden}
+  canvas{position:absolute;top:0;left:0;touch-action:none}
+  .camera-wrap{flex:1;position:relative;background:#0a0a0f;display:none;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
+  .camera-wrap.active{display:flex}
+  .camera-wrap video{width:100%;height:100%;object-fit:cover}
+  #capturedPreview{display:none;width:100%;height:100%;object-fit:contain}
+  #camStatus{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.75);color:#aaa;font-size:11px;padding:4px 14px;border-radius:20px;font-family:'Space Mono',monospace;z-index:10;white-space:nowrap}
+  .cam-controls{position:absolute;bottom:0;left:0;right:0;display:flex;gap:8px;padding:10px;background:rgba(0,0,0,.6);z-index:10}
+  .cam-controls button{flex:1;padding:9px;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:'Space Mono',monospace}
+  .btn-capture{background:var(--accent);color:#000}
+  .btn-retake{background:#1e1e2e;color:#aaa;border:1px solid #333;display:none}
+  .actions{padding:9px 12px;background:var(--panel);border-top:1px solid var(--border);display:flex;gap:7px;align-items:center}
+  .btn{border:none;border-radius:8px;padding:9px 14px;font-size:13px;font-weight:600;cursor:pointer;transition:.15s;font-family:'DM Sans',sans-serif}
+  .btn-go{background:linear-gradient(135deg,var(--accent2),#2563eb);color:#fff;flex:1}
+  .btn-go:hover{opacity:.88;transform:translateY(-1px)}
+  .btn-go:disabled{opacity:.35;cursor:not-allowed;transform:none}
+  .btn-sec{background:#181825;color:#888;border:1px solid #2a2a40}
+  .btn-sec:hover{background:#22223a;color:#fff}
+  .hint-row{padding:7px 12px;background:var(--panel);border-bottom:1px solid var(--border);display:flex;gap:8px;align-items:center}
+  .hint-label{font-size:10px;color:var(--accent);font-weight:700;font-family:'Space Mono',monospace;white-space:nowrap}
+  .out-area{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:14px;scrollbar-width:thin;scrollbar-color:#2a2a40 transparent}
+  .empty{margin:auto;text-align:center;color:#333;max-width:260px}
+  .empty-icon{font-size:46px;margin-bottom:12px}
+  .empty p{font-size:12px;line-height:1.9;font-family:'Space Mono',monospace}
+  .empty strong{color:#555}
+  .result-wrap{display:flex;flex-direction:column;gap:12px;animation:fadeUp .4s ease}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+  .img-card{background:#13131f;border:1px solid #1e1e30;border-radius:12px;overflow:hidden}
+  .img-card-head{padding:9px 14px;background:#0a1a2a;border-bottom:1px solid #1e2e40;display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:#60a5fa;font-family:'Space Mono',monospace}
+  .img-tag{background:#0a2040;color:#93c5fd;font-size:9px;padding:2px 8px;border-radius:10px;margin-left:auto;text-transform:uppercase;letter-spacing:.5px;border:1px solid #1e3a6a}
+  .img-body{padding:14px;display:flex;gap:12px;align-items:flex-start}
+  .sketch-thumb{width:80px;height:68px;border-radius:8px;border:1px solid #2a2a40;object-fit:contain;background:#fff;flex-shrink:0}
+  .arrow{font-size:20px;color:#444;align-self:center;flex-shrink:0}
+  .gen-img-wrap{flex:1;border-radius:10px;overflow:hidden;background:#1a1a2e;min-height:200px;display:flex;align-items:center;justify-content:center;border:1px solid #2a2a40}
+  .gen-img-wrap img{width:100%;height:auto;border-radius:10px;display:block}
+  .top-results{display:flex;gap:8px;padding:10px 14px;border-top:1px solid #1e1e30;overflow-x:auto}
+  .thumb-btn{border:2px solid #2a2a40;border-radius:8px;overflow:hidden;cursor:pointer;flex-shrink:0;transition:.15s}
+  .thumb-btn:hover{border-color:var(--accent2)}
+  .thumb-btn.sel{border-color:var(--accent)}
+  .thumb-btn img{width:64px;height:52px;object-fit:cover;display:block}
+  .score-bar{font-size:9px;text-align:center;padding:2px;color:#555;font-family:'Space Mono',monospace;background:#0a0a14}
+  .desc-card{background:#13131f;border:1px solid #1e1e30;border-radius:12px;overflow:hidden}
+  .desc-head{padding:9px 14px;background:#1a1a2e;border-bottom:1px solid #1e1e30;display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--accent);font-family:'Space Mono',monospace}
+  .desc-body{padding:12px 14px;font-size:12px;line-height:1.8;color:#999;word-break:break-word}
+  .card-foot{font-size:10px;color:#333;padding:6px 14px;border-top:1px solid #1e1e30;text-align:right;font-family:'Space Mono',monospace}
+  .loading-card{background:#13131f;border:1px solid #1e1e30;border-radius:12px;padding:20px;display:flex;align-items:center;gap:14px}
+  .spinner{width:22px;height:22px;border:2px solid #222;border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0}
+  .load-txt{font-size:13px;color:#555;font-family:'Space Mono',monospace}
+  .load-txt span{color:var(--accent)}
+  .load-step{font-size:11px;color:#333;margin-top:4px}
+  .error-card{background:#1a0a0a;border:1px solid #5a1a1a;border-radius:12px;padding:14px;font-size:13px;color:#f87171;font-family:'Space Mono',monospace}
+  .download-btn{display:inline-block;margin-top:10px;padding:6px 14px;background:#0a2040;color:#60a5fa;border:1px solid #2563eb44;border-radius:8px;font-size:11px;font-family:'Space Mono',monospace;cursor:pointer;text-decoration:none}
+  .download-btn:hover{background:#0a2a50}
+  @keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">AI<span>Draw</span></div>
+  <div class="badge">⚡ JETSON NANO</div>
+  <div class="hf-badge">🔍 LOCAL DATASET</div>
+  <div class="dot" id="dot"></div>
+</header>
+<div class="main">
+  <div class="left">
+    <div class="panel-bar">// your_sketch.input</div>
+    <div class="mode-tabs">
+      <div class="mode-tab on" id="tabDraw" onclick="switchMode('draw')">✏️ Draw</div>
+      <div class="mode-tab" id="tabCamera" onclick="switchMode('camera')">📷 Camera</div>
+    </div>
+    <div class="toolbar" id="drawToolbar">
+      <button class="tb on" id="penBtn" onclick="setTool('pen')">✏ Pen</button>
+      <button class="tb" id="eraserBtn" onclick="setTool('eraser')">◻ Erase</button>
+      <button class="tb" id="lineBtn" onclick="setTool('line')">╱ Line</button>
+      <button class="tb" id="rectBtn" onclick="setTool('rect')">▭ Rect</button>
+      <button class="tb" id="circleBtn" onclick="setTool('circle')">○ Circle</button>
+      <div class="sep"></div>
+      <input type="color" id="colorPicker" value="#000000"/>
+      <div class="sep"></div>
+      <input type="range" id="sizeSlider" min="1" max="40" value="4"/>
+      <span class="sz" id="sizeLabel">4px</span>
+    </div>
+    <div class="canvas-wrap" id="canvasWrap">
+      <canvas id="drawCanvas"></canvas>
+    </div>
+    <div class="camera-wrap" id="cameraWrap">
+      <span id="camStatus">Starting camera...</span>
+      <video id="camVideo" autoplay playsinline muted></video>
+      <img id="capturedPreview" alt="captured"/>
+      <div class="cam-controls">
+        <button class="btn-capture" id="btnCapture" onclick="capturePhoto()">📸 Capture</button>
+        <button class="btn-retake" id="btnRetake" onclick="retakePhoto()">🔄 Retake</button>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn btn-sec" onclick="clearInput()">🗑 Clear</button>
+      <button class="btn btn-sec" onclick="saveImage()">💾 Save</button>
+      <button class="btn btn-go" id="enhanceBtn" onclick="findImage()">🔍 Find Matching Image</button>
+    </div>
+  </div>
+  <div class="right">
+    <div class="panel-bar">// ai_image.output <span style="color:#60a5fa;margin-left:4px">— semantic dataset search</span></div>
+    <div class="hint-row">
+      <span class="hint-label">AI SAW →</span>
+      <span id="visionLabel" style="font-size:12px;color:#aaa;font-family:Space Mono,monospace;flex:1">Draw something and click Find — AI reads your sketch!</span>
+    </div>
+    <div class="out-area" id="outArea">
+      <div class="empty">
+        <div class="empty-icon">🖌️</div>
+        <p>Draw on canvas<br/>OR capture with camera.<br/>Describe what you drew.<br/><strong>Click Find Matching Image.</strong><br/><br/>AI finds the closest real<br/>photo from our dataset!</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('drawCanvas');
+const ctx = canvas.getContext('2d');
+const wrap = document.getElementById('canvasWrap');
+let tool='pen',drawing=false,startX=0,startY=0,snapshot=null;
+let currentMode='draw',capturedImageData=null,camStream=null;
+let allResults=[],selectedIdx=0;
+
+function resizeCanvas(){
+  const r=wrap.getBoundingClientRect();
+  const d=ctx.getImageData(0,0,canvas.width,canvas.height);
+  canvas.width=r.width;canvas.height=r.height;
+  ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);
+  try{ctx.putImageData(d,0,0);}catch(e){}
+  applyStyle();
+}
+window.addEventListener('resize',resizeCanvas);
+resizeCanvas();
+
+function applyStyle(){
+  ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.strokeStyle=document.getElementById('colorPicker').value;
+  ctx.lineWidth=parseInt(document.getElementById('sizeSlider').value);
+}
+function setTool(t){
+  tool=t;
+  ['pen','eraser','line','rect','circle'].forEach(id=>{
+    document.getElementById(id+'Btn').classList.toggle('on',id===t);
+  });
+}
+canvas.addEventListener('mousedown',e=>{
+  drawing=true;const r=canvas.getBoundingClientRect();
+  startX=e.clientX-r.left;startY=e.clientY-r.top;
+  applyStyle();
+  if(tool==='pen'||tool==='eraser'){ctx.beginPath();ctx.moveTo(startX,startY);}
+  snapshot=ctx.getImageData(0,0,canvas.width,canvas.height);
+});
+canvas.addEventListener('mousemove',e=>{
+  if(!drawing)return;const r=canvas.getBoundingClientRect();
+  draw(e.clientX-r.left,e.clientY-r.top);
+});
+canvas.addEventListener('mouseup',()=>{drawing=false;ctx.closePath();});
+canvas.addEventListener('mouseleave',()=>{drawing=false;});
+canvas.addEventListener('touchstart',e=>{
+  e.preventDefault();const t=e.touches[0],r=canvas.getBoundingClientRect();
+  startX=t.clientX-r.left;startY=t.clientY-r.top;drawing=true;applyStyle();
+  if(tool==='pen'||tool==='eraser'){ctx.beginPath();ctx.moveTo(startX,startY);}
+  snapshot=ctx.getImageData(0,0,canvas.width,canvas.height);
+},{passive:false});
+canvas.addEventListener('touchmove',e=>{
+  e.preventDefault();if(!drawing)return;
+  const t=e.touches[0],r=canvas.getBoundingClientRect();
+  draw(t.clientX-r.left,t.clientY-r.top);
+},{passive:false});
+canvas.addEventListener('touchend',()=>{drawing=false;});
+
+function draw(x,y){
+  applyStyle();
+  if(tool==='pen'){ctx.lineTo(x,y);ctx.stroke();}
+  else if(tool==='eraser'){
+    ctx.strokeStyle='#ffffff';
+    ctx.lineWidth=parseInt(document.getElementById('sizeSlider').value)*3;
+    ctx.lineTo(x,y);ctx.stroke();
+  } else {
+    ctx.putImageData(snapshot,0,0);ctx.beginPath();
+    if(tool==='line'){ctx.moveTo(startX,startY);ctx.lineTo(x,y);ctx.stroke();}
+    else if(tool==='rect'){ctx.strokeRect(startX,startY,x-startX,y-startY);}
+    else if(tool==='circle'){
+      const rx=(x-startX)/2,ry=(y-startY)/2;
+      ctx.ellipse(startX+rx,startY+ry,Math.abs(rx),Math.abs(ry),0,0,Math.PI*2);ctx.stroke();
+    }
+  }
+}
+document.getElementById('sizeSlider').addEventListener('input',function(){
+  document.getElementById('sizeLabel').textContent=this.value+'px';
+});
+document.getElementById('colorPicker').addEventListener('input',applyStyle);
+
+function switchMode(mode){
+  currentMode=mode;
+  document.getElementById('tabDraw').classList.toggle('on',mode==='draw');
+  document.getElementById('tabCamera').classList.toggle('on',mode==='camera');
+  document.getElementById('canvasWrap').style.display=mode==='draw'?'block':'none';
+  document.getElementById('cameraWrap').classList.toggle('active',mode==='camera');
+  document.getElementById('drawToolbar').style.display=mode==='draw'?'flex':'none';
+  if(mode==='camera')startCamera(); else stopCamera();
+}
+async function startCamera(){
+  const video=document.getElementById('camVideo');
+  const status=document.getElementById('camStatus');
+  document.getElementById('capturedPreview').style.display='none';
+  video.style.display='block';
+  document.getElementById('btnCapture').style.display='block';
+  document.getElementById('btnRetake').style.display='none';
+  capturedImageData=null;
+  try{
+    camStream=await navigator.mediaDevices.getUserMedia({
+      video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}
+    });
+    video.srcObject=camStream;
+    status.textContent='📷 Point camera at your drawing';
+  }catch(err){status.textContent='❌ Camera: '+err.message;}
+}
+function stopCamera(){if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null;}}
+function capturePhoto(){
+  const video=document.getElementById('camVideo');
+  const preview=document.getElementById('capturedPreview');
+  const tc=document.createElement('canvas');
+  tc.width=video.videoWidth||640;tc.height=video.videoHeight||480;
+  tc.getContext('2d').drawImage(video,0,0);
+  capturedImageData=tc.toDataURL('image/png');
+  preview.src=capturedImageData;preview.style.display='block';
+  video.style.display='none';
+  document.getElementById('btnCapture').style.display='none';
+  document.getElementById('btnRetake').style.display='block';
+  document.getElementById('camStatus').textContent='✅ Captured! Click Find.';
+}
+function retakePhoto(){
+  capturedImageData=null;
+  document.getElementById('capturedPreview').style.display='none';
+  document.getElementById('camVideo').style.display='block';
+  document.getElementById('btnCapture').style.display='block';
+  document.getElementById('btnRetake').style.display='none';
+  document.getElementById('camStatus').textContent='📷 Point camera at your drawing';
+}
+function clearInput(){
+  if(currentMode==='draw'){ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);}
+  else retakePhoto();
+}
+function saveImage(){
+  const a=document.createElement('a');
+  a.download='input_'+Date.now()+'.png';
+  if(currentMode==='draw')a.href=canvas.toDataURL('image/png');
+  else if(capturedImageData)a.href=capturedImageData;
+  else{alert('Nothing to save!');return;}
+  a.click();
+}
+
+function selectResult(i){
+  selectedIdx=i;
+  document.querySelectorAll('.thumb-btn').forEach((b,j)=>b.classList.toggle('sel',j===i));
+  const main=document.getElementById('mainResultImg');
+  if(main&&allResults[i])main.src='data:image/jpeg;base64,'+allResults[i].image_b64;
+}
+
+async function findImage(){
+  const btn=document.getElementById('enhanceBtn');
+  const outArea=document.getElementById('outArea');
+  let imageData;
+  if(currentMode==='draw')imageData=canvas.toDataURL('image/png');
+  else{if(!capturedImageData){alert('Capture a photo first!');return;}imageData=capturedImageData;}
+
+  btn.disabled=true;btn.textContent='👁 Reading sketch...';
+  document.getElementById('visionLabel').textContent='👁 AI is reading your sketch...';
+  const loadCard=document.createElement('div');
+  loadCard.className='loading-card';
+  loadCard.innerHTML=`<div class="spinner"></div><div><div class="load-txt">Step 1: <span>Groq Vision</span> reading your sketch...</div><div class="load-step" id="loadStep">Llama 4 Scout analyzing drawing</div></div>`;
+  outArea.innerHTML='';outArea.appendChild(loadCard);
+
+  try{
+    const res=await fetch('/enhance',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({image:imageData})
+    });
+    const data=await res.json();
+    outArea.innerHTML='';
+    if(data.error){
+      document.getElementById('visionLabel').textContent='❌ Error — try again';
+      const e=document.createElement('div');
+      e.className='error-card';e.textContent='❌ '+data.error;
+      outArea.appendChild(e);
+    } else {
+      document.getElementById('visionLabel').textContent='🔍 AI saw: "'+escHtml(data.search_query||'')+'"';
+      allResults=data.top_results||[];
+      const wrapDiv=document.createElement('div');wrapDiv.className='result-wrap';
+
+      const imgCard=document.createElement('div');imgCard.className='img-card';
+      const best=allResults[0]||{};
+      const imgSrc=best.image_b64?'data:image/jpeg;base64,'+best.image_b64:'';
+      imgCard.innerHTML=`
+        <div class="img-card-head">🔍 Best Matching Real Photo
+          <span class="img-tag">DATASET MATCH</span>
+        </div>
+        <div class="img-body">
+          <img class="sketch-thumb" src="${imageData}" alt="input"/>
+          <div class="arrow">→</div>
+          <div class="gen-img-wrap">
+            ${imgSrc?'<img id="mainResultImg" src="'+imgSrc+'" alt="match"/>'
+              :'<div style="padding:30px;color:#444;font-family:Space Mono,monospace;font-size:12px">No match found</div>'}
+          </div>
+        </div>`;
+
+      if(allResults.length>1){
+        let thumbs='<div style="padding:8px 14px;font-size:10px;color:var(--muted);font-family:Space Mono,monospace">TOP MATCHES — click to switch:</div><div class="top-results">';
+        allResults.forEach((r,i)=>{
+          const pct=Math.round(r.score*100);
+          thumbs+=`<div class="thumb-btn ${i===0?'sel':''}" onclick="selectResult(${i})"><img src="data:image/jpeg;base64,${r.image_b64}"/><div class="score-bar">${pct}%</div></div>`;
+        });
+        thumbs+='</div>';
+        imgCard.innerHTML+=thumbs;
+      }
+      if(imgSrc){
+        imgCard.innerHTML+=`<div style="padding:8px 14px;border-top:1px solid #1e1e30"><a class="download-btn" href="${imgSrc}" download="match_${Date.now()}.jpg">⬇ Download</a></div>`;
+      }
+      wrapDiv.appendChild(imgCard);
+
+      const descCard=document.createElement('div');descCard.className='desc-card';
+      descCard.innerHTML=`
+        <div class="desc-head">✨ Search Query Used</div>
+        <div class="desc-body">${escHtml(data.search_query||data.prompt_used||'')}
+<br/><br/><span style="color:#555">Best match caption: ${escHtml(best.caption||'')} (${Math.round((best.score||0)*100)}% match)</span></div>
+        <div class="card-foot">groq + sentence-transformers → coco val2017 dataset | ${data.total_images||0} images searched</div>`;
+      wrapDiv.appendChild(descCard);
+      outArea.appendChild(wrapDiv);
+    }
+  }catch(err){
+    outArea.innerHTML='';
+    const e=document.createElement('div');
+    e.className='error-card';e.textContent='❌ Backend error: '+err.message;
+    outArea.appendChild(e);
+  }
+  btn.disabled=false;btn.textContent='🔍 Find Matching Image';
+}
+
+async function checkHealth(){
+  try{const r=await fetch('/health');
+    document.getElementById('dot').style.background=r.ok?'#00ff88':'#ef4444';}
+  catch{document.getElementById('dot').style.background='#ef4444';}
+}
+checkHealth();
+function escHtml(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+</script>
+</body>
+</html>
